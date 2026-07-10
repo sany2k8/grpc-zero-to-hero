@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 certs/
 *.egg-info/
+CLAUDE.local.md
