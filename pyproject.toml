@@ -1,0 +1,36 @@
+[project]
+name = "grpc-zero-to-hero"
+version = "0.1.0"
+description = "Reference project demonstrating every major gRPC feature in Python"
+requires-python = ">=3.12"
+dependencies = [
+    "grpcio>=1.66",
+    "grpcio-tools>=1.66",
+    "grpcio-reflection>=1.66",
+    "grpcio-health-checking>=1.66",
+    "grpcio-status>=1.66",
+    "grpcio-channelz>=1.66",
+    "protobuf>=5.26",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+# The project installs as an editable package. Generated protobuf code lives
+# under generated/ (see scripts/generate_protos.sh) and is exposed as the
+# top-level packages common/, inventory/, streaming/ so imports match the
+# proto package names.
+[tool.setuptools.packages.find]
+where = [".", "generated"]
+include = ["server*", "client*", "common*", "inventory*", "streaming*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
