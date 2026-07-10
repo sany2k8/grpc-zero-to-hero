@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package common.v1;
+
+// Custom structured error detail. Server code packs this into
+// google.rpc.Status.details (as a google.protobuf.Any) alongside the
+// standard details from google/rpc/error_details.proto, and clients unpack
+// it to drive retry vs. fail-fast decisions. See server/errors.py and
+// client/demos/errors.py.
+message ErrorDetail {
+  string reason = 1;              // machine-readable, e.g. "ITEM_NOT_FOUND"
+  string domain = 2;              // originating service, e.g. "inventory.v1"
+  map<string, string> metadata = 3;
+  bool retryable = 4;             // server's hint to the client retry policy
+}

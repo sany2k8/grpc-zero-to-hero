@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package common.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// Shared value types imported by every other proto package in this project.
+
+// Currency-safe money representation, modeled after google.type.Money.
+// Never use float/double for money.
+message Money {
+  string currency_code = 1; // ISO 4217, e.g. "USD"
+  int64 units = 2;          // whole units of the currency
+  int32 nanos = 3;          // fractional units, in 10^-9 of a unit
+}
+
+// Audit trail attached to persisted entities. Demonstrates the Timestamp
+// and Duration well-known types.
+message AuditInfo {
+  google.protobuf.Timestamp created_at = 1;
+  google.protobuf.Timestamp updated_at = 2;
+  // How long clients may cache the entity.
+  google.protobuf.Duration cache_ttl = 3;
+}
+
+// Versioning strategy demo. This message once had `offset` (2) and
+// `limit` (3) fields; they were replaced by token-based pagination.
+// Reserving both the numbers and the names makes it a compile error to
+// ever reuse them, which is what keeps old and new clients wire-compatible.
+message Pagination {
+  reserved 2, 3;
+  reserved "offset", "limit";
+
+  string page_token = 1;
+  int32 page_size = 4;
+}

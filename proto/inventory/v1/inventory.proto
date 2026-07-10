@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package inventory.v1;
+
+// Cross-package import: common types live in their own proto package.
+import "common/v1/types.proto";
+import "google/protobuf/any.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+
+enum ItemStatus {
+  // Enum zero value must be an "unspecified" sentinel in proto3, because
+  // an unset enum field is indistinguishable from the zero value.
+  ITEM_STATUS_UNSPECIFIED = 0;
+  ITEM_STATUS_ACTIVE = 1;
+  ITEM_STATUS_DISCONTINUED = 2;
+  ITEM_STATUS_OUT_OF_STOCK = 3;
+}
+
+message Item {
+  string id = 1;
+  string name = 2;
+  ItemStatus status = 3;
+  int32 quantity = 4;
+  common.v1.Money price = 5;
+  repeated string tags = 6;
+  map<string, string> attributes = 7;
+
+  // At most one external identifier; setting one clears the other.
+  oneof external_id {
+    string sku = 8;
+    string barcode = 9;
+  }
+
+  // Nested message type: only meaningful within an Item.
+  message Dimensions {
+    double weight_kg = 1;
+    double height_cm = 2;
+    double width_cm = 3;
+  }
+  Dimensions dimensions = 10;
+
+  common.v1.AuditInfo audit = 11;
+
+  // Arbitrary vendor payload demonstrating google.protobuf.Any:
+  // any message type can be packed here and dispatched by type URL.
+  google.protobuf.Any vendor_extension = 12;
+}
+
+message GetItemRequest {
+  string id = 1;
+}
+
+message CreateItemRequest {
+  Item item = 1;
+}
+
+message UpdateItemRequest {
+  Item item = 1;
+  // Partial update: only the fields named in the mask are applied.
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message DeleteItemRequest {
+  string id = 1;
+}
+
+message ListItemsRequest {
+  ItemStatus status_filter = 1; // UNSPECIFIED means "all"
+  common.v1.Pagination pagination = 2;
+}
+
+message BulkCreateSummary {
+  int32 created = 1;
+  int32 failed = 2;
+  repeated string created_ids = 3;
+}
+
+service InventoryService {
+  // Unary: one request, one response.
+  rpc GetItem(GetItemRequest) returns (Item);
+  rpc CreateItem(CreateItemRequest) returns (Item);
+  rpc UpdateItem(UpdateItemRequest) returns (Item);
+  rpc DeleteItem(DeleteItemRequest) returns (google.protobuf.Empty);
+
+  // Server streaming: results are streamed back one at a time.
+  rpc ListItems(ListItemsRequest) returns (stream Item);
+
+  // Client streaming: upload many requests, receive one summary.
+  rpc BulkCreateItems(stream CreateItemRequest) returns (BulkCreateSummary);
+}

@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package streaming.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// Service dedicated to exercising the streaming patterns plus the RPCs used
+// by the deadline, cancellation, retry, and load-balancing demos.
+
+message PriceRequest {
+  repeated string symbols = 1;
+  int32 updates_per_symbol = 2;          // 0 means stream until cancelled
+  google.protobuf.Duration interval = 3; // delay between updates
+}
+
+message PriceUpdate {
+  string symbol = 1;
+  double price = 2;
+  google.protobuf.Timestamp at = 3;
+}
+
+message TelemetryPoint {
+  string device_id = 1;
+  double value = 2;
+  google.protobuf.Timestamp at = 3;
+}
+
+message TelemetrySummary {
+  int64 count = 1;
+  double min = 2;
+  double max = 3;
+  double mean = 4;
+  map<string, int64> points_per_device = 5;
+}
+
+message ChatMessage {
+  string user = 1;
+  string text = 2;
+  google.protobuf.Timestamp sent_at = 3;
+}
+
+message EchoRequest {
+  string text = 1;
+  // Server sleeps this long before responding; used by the deadline and
+  // cancellation demos. If text starts with "chain:" the server calls its
+  // own Echo again with the remainder, propagating the caller's deadline.
+  google.protobuf.Duration delay = 2;
+}
+
+message EchoResponse {
+  string text = 1;
+  string served_by = 2; // server instance id, shows load balancing in action
+}
+
+message FlakyEchoRequest {
+  string key = 1;       // failure-counter bucket on the server
+  int32 fail_first = 2; // fail this many calls with UNAVAILABLE, then succeed
+  string text = 3;
+}
+
+service StreamingService {
+  // Server streaming.
+  rpc StreamPrices(PriceRequest) returns (stream PriceUpdate);
+
+  // Client streaming.
+  rpc UploadTelemetry(stream TelemetryPoint) returns (TelemetrySummary);
+
+  // Bidirectional streaming: reads and writes are independent.
+  rpc Chat(stream ChatMessage) returns (stream ChatMessage);
+
+  // Unary helpers for deadline/cancellation/load-balancing demos.
+  rpc Echo(EchoRequest) returns (EchoResponse);
+
+  // Fails deterministically to demonstrate retry policies.
+  rpc FlakyEcho(FlakyEchoRequest) returns (EchoResponse);
+}
