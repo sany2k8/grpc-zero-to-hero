@@ -1,0 +1,24 @@
+# Multi-instance deployment for the client-side load-balancing demo.
+#
+#   docker compose up --build
+#
+# Three server replicas share the DNS name "server"; the lb-demo container
+# dials dns:///server:50051 with the round_robin policy and reports how many
+# Echo calls each replica served.
+services:
+  server:
+    build: .
+    deploy:
+      replicas: 3
+    expose:
+      - "50051"
+
+  lb-demo:
+    build: .
+    depends_on:
+      - server
+    command:
+      - sh
+      - -c
+      # Brief sleep so all three replicas are accepting before we resolve.
+      - sleep 3 && uv run python -m client.demos.load_balancing --target dns:///server:50051 --calls 12
