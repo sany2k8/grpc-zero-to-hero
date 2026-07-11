@@ -11,59 +11,20 @@ clients), proto3, uv, pytest.
 ## Project layout
 
 ```
-.
+grpc-zero-to-hero
 ├── Dockerfile
 ├── README.md
 ├── certs
-│   ├── ca.crt
-│   ├── ca.key
-│   ├── ca.srl
-│   ├── client.crt
-│   ├── client.key
-│   ├── server.crt
-│   └── server.key
 ├── client
-│   ├── __init__.py
-│   ├── __pycache__
-│   ├── channel.py
-│   ├── demos
-│   ├── interceptors
-│   └── main.py
 ├── docker-compose.yml
 ├── generated
-│   ├── common
-│   ├── inventory
-│   └── streaming
+├── grpc-endpoints-on-postman.png
 ├── grpc_zero_to_hero.egg-info
-│   ├── PKG-INFO
-│   ├── SOURCES.txt
-│   ├── dependency_links.txt
-│   ├── requires.txt
-│   └── top_level.txt
 ├── proto
-│   ├── common
-│   ├── inventory
-│   └── streaming
 ├── pyproject.toml
 ├── scripts
-│   ├── gen_certs.sh
-│   ├── generate_protos.sh
-│   └── load_test.py
 ├── server
-│   ├── __init__.py
-│   ├── __pycache__
-│   ├── errors.py
-│   ├── interceptors
-│   ├── main.py
-│   └── services
 ├── tests
-│   ├── conftest.py
-│   ├── test_errors.py
-│   ├── test_health_reflection.py
-│   ├── test_interceptors.py
-│   ├── test_metadata_deadlines.py
-│   ├── test_streaming_patterns.py
-│   └── test_unary.py
 └── uv.lock
 ```
 
