@@ -1,4 +1,4 @@
-# grpc-zero-to-hero
+# gRPC zero to hero
 
 A single Python project that demonstrates every major gRPC communication
 pattern, cross-cutting concern, and operational feature. Works as a learning
@@ -7,9 +7,72 @@ reference and as a template for production services.
 Stack: Python 3.12+, grpcio (async `grpc.aio` server, both sync and async
 clients), proto3, uv, pytest.
 
+
+## Project layout
+
+```
+.
+├── Dockerfile
+├── README.md
+├── certs
+│   ├── ca.crt
+│   ├── ca.key
+│   ├── ca.srl
+│   ├── client.crt
+│   ├── client.key
+│   ├── server.crt
+│   └── server.key
+├── client
+│   ├── __init__.py
+│   ├── __pycache__
+│   ├── channel.py
+│   ├── demos
+│   ├── interceptors
+│   └── main.py
+├── docker-compose.yml
+├── generated
+│   ├── common
+│   ├── inventory
+│   └── streaming
+├── grpc_zero_to_hero.egg-info
+│   ├── PKG-INFO
+│   ├── SOURCES.txt
+│   ├── dependency_links.txt
+│   ├── requires.txt
+│   └── top_level.txt
+├── proto
+│   ├── common
+│   ├── inventory
+│   └── streaming
+├── pyproject.toml
+├── scripts
+│   ├── gen_certs.sh
+│   ├── generate_protos.sh
+│   └── load_test.py
+├── server
+│   ├── __init__.py
+│   ├── __pycache__
+│   ├── errors.py
+│   ├── interceptors
+│   ├── main.py
+│   └── services
+├── tests
+│   ├── conftest.py
+│   ├── test_errors.py
+│   ├── test_health_reflection.py
+│   ├── test_interceptors.py
+│   ├── test_metadata_deadlines.py
+│   ├── test_streaming_patterns.py
+│   └── test_unary.py
+└── uv.lock
+```
+
+
 ## Setup
 
 ```bash
+uv venv --python 3.13           # create virtual environment for python 3.13
+source .venv/bin/activate       # activate the virtual environment
 uv sync                       # install everything (incl. dev deps)
 ./scripts/generate_protos.sh  # regenerate generated/ from proto/ (checked in)
 ./scripts/gen_certs.sh        # local CA + server/client certs (for TLS demos)
@@ -24,6 +87,27 @@ uv run pytest                           # 36 tests, in-process server, ~2s
 ```
 
 Every demo is also runnable standalone: `uv run python -m client.demos.<name>`.
+
+
+### Server Reflection
+
+The server enables **gRPC Server Reflection** out of the box, so tools like
+Postman, grpcurl, and Evans can discover every service and method without
+importing `.proto` files.
+
+```python
+# server/main.py
+reflection.enable_server_reflection(service_names, server)
+```
+
+To test with Postman:
+
+1. Open Postman → **New** → **gRPC**
+2. Enter the server URL: `localhost:50051`
+3. Select a method from the auto-discovered list and click **Invoke**
+
+![gRPC endpoints discovered via Server Reflection in Postman](grpc-endpoints-on-postman.png)
+
 
 ## Feature map
 
@@ -126,15 +210,3 @@ interceptor class must not implement more than one RPC kind.
 | Interceptor tests (auth rejection incl. streaming shape, metadata propagation) | `tests/test_interceptors.py`, `tests/test_metadata_deadlines.py` |
 | Load test (latency percentiles + streaming throughput) | `uv run python scripts/load_test.py` |
 
-## Project layout
-
-```
-proto/                  .proto sources (three packages, cross-imports)
-generated/              protoc output (checked in; regen with scripts/generate_protos.sh)
-server/                 grpc.aio server: services/, interceptors/, errors.py, main.py
-client/                 channel helpers, interceptors/, demos/ (one script per feature)
-tests/                  pytest suite, in-process server fixtures
-scripts/                codegen, cert generation, load test
-certs/                  local dev TLS certs (gitignored; run gen_certs.sh)
-docker-compose.yml      3 server replicas + round_robin demo client
-```
