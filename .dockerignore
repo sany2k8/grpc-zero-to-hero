@@ -4,3 +4,5 @@ __pycache__/
 .pytest_cache/
 certs/
 .git/
+.env
+.DS_Store

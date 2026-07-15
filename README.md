@@ -29,6 +29,143 @@ grpc-zero-to-hero
 ```
 
 
+## Architecture Diagram
+
+The diagram below shows how a request flows end-to-end through the system — from proto definitions and code generation, through the client interceptor chain, over the gRPC channel, into the server interceptor stack, and finally to the service handlers.
+
+```mermaid
+flowchart TB
+    subgraph Proto["📦 Proto Definitions"]
+        P1["inventory/v1/inventory.proto"]
+        P2["streaming/v1/streaming.proto"]
+        P3["common/v1/types.proto\ncommon/v1/errors.proto"]
+        P1 -.->|imports| P3
+        P2 -.->|imports| P3
+    end
+
+    subgraph Codegen["⚙️ Code Generation"]
+        GEN["scripts/generate_protos.sh"]
+        STUBS["generated/*_pb2.py\n*_pb2_grpc.py"]
+        GEN --> STUBS
+    end
+
+    Proto --> Codegen
+
+    subgraph Client["🖥️ Client  (client/)"]
+        direction TB
+        APP["client.main / client.demos.*"]
+
+        subgraph ClientIntercept["Interceptor Chain (outbound order)"]
+            direction TB
+            CI1["🪵 Logging Interceptor\ninject x-request-id, log call"]
+            CI2["🔑 Auth Interceptor\ninject Bearer token metadata"]
+            CI3["🔄 Retry Interceptor\nexponential backoff + jitter"]
+            CI1 --> CI2 --> CI3
+        end
+
+        subgraph Channel["gRPC Channel (client/channel.py)"]
+            direction TB
+            CH_OPTS["Channel Options\nkeepalive · message-size caps"]
+            CH_SC["Service Config\nretry policy · LB policy"]
+            CH_SEC["Credentials\ninsecure │ TLS │ mTLS\n+ optional CallCredentials"]
+        end
+
+        APP --> ClientIntercept --> Channel
+    end
+
+    STUBS -.->|used by| APP
+
+    subgraph Network["🌐 Network · HTTP/2"]
+        direction LR
+        DNS["DNS Resolution\ndns:///server:50051"]
+        LB["LB Policy\npick_first │ round_robin"]
+        DNS --> LB
+    end
+
+    Channel --> Network
+
+    subgraph Server["🖧 Server  (server/)"]
+        direction TB
+
+        subgraph ServerIntercept["Interceptor Chain (inbound order)"]
+            direction TB
+            SI1["🪵 Request Logging\nassign request-id contextvar"]
+            SI2["🔑 Auth Interceptor\nvalidate Bearer token"]
+            SI3["📊 Metrics Interceptor\nper-method call & status counts"]
+            SI1 --> SI2 --> SI3
+        end
+
+        subgraph Services["Service Handlers"]
+            direction LR
+            INV["📋 InventoryService\nCRUD + BulkCreate\nFieldMask updates"]
+            STR["📡 StreamingService\nEcho · FlakyEcho\nStreamPrices · Chat\nUploadTelemetry"]
+        end
+
+        subgraph Operational["Operational Services"]
+            direction LR
+            HEALTH["❤️ grpc.health.v1\nServing ↔ NotServing"]
+            REFLECT["🔍 Server Reflection\nauto-discover methods"]
+            CHANNELZ["📈 Channelz\nchannel & socket stats"]
+        end
+
+        subgraph Shutdown["Graceful Shutdown"]
+            SIG["SIGINT / SIGTERM"]
+            DRAIN["Health → NOT_SERVING\nDrain in-flight RPCs\nDump metrics"]
+            SIG --> DRAIN
+        end
+
+        ServerIntercept --> Services
+        ServerIntercept --> Operational
+    end
+
+    Network --> ServerIntercept
+
+    subgraph Security["🔒 TLS / mTLS  (certs/)"]
+        CA["ca.crt"]
+        SC["server.crt + server.key"]
+        CC["client.crt + client.key"]
+        CA -.-> SC
+        CA -.-> CC
+    end
+
+    Security -.->|credentials| Channel
+    Security -.->|credentials| Server
+
+    subgraph Testing["🧪 Tests  (tests/)"]
+        T1["In-process server\non free port"]
+        T2["Pattern tests\nunary · streaming"]
+        T3["Error & interceptor tests"]
+        T4["Load test\nscripts/load_test.py"]
+    end
+
+    style Proto fill:#2d2d3f,stroke:#7c6ef6,color:#e0e0e0
+    style Codegen fill:#2d2d3f,stroke:#7c6ef6,color:#e0e0e0
+    style Client fill:#1a2332,stroke:#4ea8de,color:#e0e0e0
+    style ClientIntercept fill:#1e2a3a,stroke:#4ea8de,color:#e0e0e0
+    style Channel fill:#1e2a3a,stroke:#4ea8de,color:#e0e0e0
+    style Network fill:#2d3a2d,stroke:#6bcf7f,color:#e0e0e0
+    style Server fill:#2d2424,stroke:#e06c60,color:#e0e0e0
+    style ServerIntercept fill:#362828,stroke:#e06c60,color:#e0e0e0
+    style Services fill:#362828,stroke:#e06c60,color:#e0e0e0
+    style Operational fill:#362828,stroke:#e06c60,color:#e0e0e0
+    style Shutdown fill:#362828,stroke:#e06c60,color:#e0e0e0
+    style Security fill:#2d2d24,stroke:#d4a843,color:#e0e0e0
+    style Testing fill:#24242d,stroke:#9090c0,color:#e0e0e0
+```
+
+### Request flow (step by step)
+
+1. **Proto → Codegen** — `.proto` files define services & messages; `generate_protos.sh` produces Python stubs in `generated/`.
+2. **Client app** calls a stub method (e.g. `InventoryService.GetItem`).
+3. **Client interceptors** fire in order: *logging* (stamps `x-request-id`), *auth* (attaches `Bearer` token), *retry* (wraps with backoff).
+4. **gRPC channel** serialises the protobuf, applies keepalive/message-size options, and opens an HTTP/2 stream — optionally over TLS or mTLS.
+5. **Network** — DNS resolution resolves the target; the LB policy (`pick_first` or `round_robin`) selects a backend.
+6. **Server interceptors** fire in order: *logging* (assigns a contextvar `request_id`), *auth* (validates token), *metrics* (tracks call counts).
+7. **Service handler** executes the business logic and returns a response (or streams).
+8. **Operational services** (Health, Reflection, Channelz) are always available alongside app services.
+9. **Graceful shutdown** — on `SIGINT`/`SIGTERM` the server marks health as `NOT_SERVING`, drains RPCs, and dumps metrics.
+
+
 ## Setup
 
 ```bash
