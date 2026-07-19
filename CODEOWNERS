@@ -1,0 +1,7 @@
+# CODEOWNERS
+
+# Lines beginning with '#' are comments.
+# Each line is a file pattern followed by one or more owners.
+
+# Default owner for everything in the repository
+* @sany2k8
